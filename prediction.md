@@ -19,3 +19,4 @@ Predicciones:
 18. Voy a modificar los filtros para que aparezcan solo los filtros de los libros existente y configurarlos para poder seleccionar multiples opciones.
 19. Voy a agregar a detalle.html un minicatalogo que permita al usuario poder seguir navegando en libros sin necesidad de volver al inicio.
 21. Voy a actualizar los filtros de busquedas de la librería en index.html agregando filtros de precio, y por año. También como actualización secundaria voy a agregar el año del libro en la información principal del catalogo.
+22. voy a crear una pagina admin.html en donde se pueden editar la información de los libros existente, eliminar, agregar o disminuir cantidad.
