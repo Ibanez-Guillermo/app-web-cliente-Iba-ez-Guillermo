@@ -325,7 +325,8 @@ main {
 }
 
 /* Caja que imita un campo de formulario: adentro van las etiquetas y el select */
-.campo_generos {
+.campo_generos,
+.campo_filtro {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -339,13 +340,24 @@ main {
   transition: border-color var(--transicion), box-shadow var(--transicion);
 }
 
-.campo_generos:hover {
+.campo_generos:hover,
+.campo_filtro:hover {
   border-color: var(--verde-claro);
 }
 
-.campo_generos:focus-within {
+.campo_generos:focus-within,
+.campo_filtro:focus-within {
   border-color: var(--verde);
   box-shadow: 0 0 0 3px var(--verde-claro);
+}
+
+.filtros fieldset + fieldset {
+  margin-top: var(--sp-4);
+}
+
+.campo_precio {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto minmax(0, 1fr);
 }
 
 .lista_generos {
@@ -408,6 +420,42 @@ main {
 
 .selector_genero:focus {
   outline: none;
+}
+
+.campo_filtro label {
+  color: var(--texto-suave);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.campo_filtro input {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: var(--sp-1) 0;
+  background-color: transparent;
+  border: none;
+  color: var(--texto);
+  font-size: var(--fs-sm);
+}
+
+.campo_filtro input:focus {
+  outline: none;
+}
+
+.campo_filtro input::placeholder {
+  color: var(--texto-suave);
+}
+
+.campo_filtro .entrada_anio {
+  flex-basis: 160px;
+}
+
+.campo_filtro .separador_filtro {
+  color: var(--texto-suave);
+  font-size: var(--fs-sm);
 }
 
 .filtros .btn_vaciar {
@@ -513,6 +561,14 @@ main {
   font-size: var(--fs-sm);
 }
 
+#catalogo_productos .anio,
+#mini_catalogo .anio {
+  color: var(--texto-suave);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
 #catalogo_productos .genero,
 #mini_catalogo .genero {
   color: var(--verde);
@@ -573,6 +629,14 @@ main {
 
   .filtros {
     padding: var(--sp-4);
+  }
+
+  .campo_precio {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .campo_precio .separador_filtro {
+    display: none;
   }
 
   #catalogo_productos {
@@ -852,7 +916,7 @@ main form button[type="submit"]:hover {
 #mini_catalogo .tarjeta {
   display: grid;
   grid-template-columns: auto 1fr;
-  grid-template-rows: repeat(4, auto);
+  grid-template-rows: repeat(5, auto);
   align-content: center;
   align-items: center;
   column-gap: var(--sp-3);
@@ -862,7 +926,7 @@ main form button[type="submit"]:hover {
 
 #mini_catalogo .tarjeta img {
   grid-column: 1;
-  grid-row: 1 / span 4;
+  grid-row: 1 / span 5;
   align-self: center;
   width: 65px;
   height: auto;

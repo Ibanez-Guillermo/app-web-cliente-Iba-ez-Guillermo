@@ -25,6 +25,9 @@ const filtrosGeneros = document.querySelector('#filtros_generos');
 const selectorGenero = document.querySelector('#selector_genero');
 const botonLimpiarFiltros = document.querySelector('#btn_limpiar_filtros');
 const formFiltros = document.querySelector('#form_filtros');
+const inputPrecioMin = document.querySelector('#precio_min');
+const inputPrecioMax = document.querySelector('#precio_max');
+const inputAnio = document.querySelector('#filtro_anio');
 const detalleLibro = document.querySelector('#detalle_libro');
 const contenedorMiniCatalogo = document.querySelector('#mini_catalogo');
 
@@ -43,7 +46,7 @@ async function cargarLibros() {
 
     todosLosLibros = await res.json();
     iniciarFiltrosGeneros(todosLosLibros);
-    pintarCatalogo(todosLosLibros);
+    aplicarFiltro();
   } catch (error) {
     console.error('No se pudieron cargar los libros:', error);
     pintarMensaje('No se pudieron cargar los libros. Intentá de nuevo más tarde.');
@@ -82,7 +85,7 @@ function pintarCatalogo(libros, destino = contenedor) {
   if (libros.length === 0) {
     const mensaje = todosLosLibros.length === 0
       ? 'Todavía no hay libros cargados.'
-      : 'No se encontraron libros para los géneros seleccionados.';
+      : 'No se encontraron libros para los filtros seleccionados.';
     pintarMensaje(mensaje, destino);
     return;
   }
@@ -110,6 +113,13 @@ function pintarCatalogo(libros, destino = contenedor) {
     autor.className = 'autor';
     autor.textContent = libro.autor || '';
 
+    const anioLibro = String(libro.anio_edicion ?? '').trim();
+
+    const anio = document.createElement('p');
+    anio.className = 'anio';
+    anio.textContent = anioLibro ? `Año: ${anioLibro}` : '';
+    anio.hidden = anioLibro === '';
+
     const genero = document.createElement('p');
     genero.className = 'genero';
     genero.textContent = formatearGeneros(libro.genero);
@@ -117,16 +127,65 @@ function pintarCatalogo(libros, destino = contenedor) {
     const precio = document.createElement('p');
     precio.textContent = `$${Number(libro.precio || 0).toFixed(2)}`;
 
-    enlace.append(imagen, titulo, formato, autor, genero, precio);
+    enlace.append(imagen, titulo, formato, autor, anio, genero, precio);
     articulo.append(enlace);
     destino.append(articulo);
   });
 }
 
-// --- 6. Filtrar por género (selector múltiple con etiquetas) --------------
+// --- 6. Filtrar por género, precio y año ----------------------------------
 
 let generosDisponibles = [];
 let generosSeleccionados = [];
+
+const PRECIO_MINIMO_POR_DEFECTO = 0;
+const PRECIO_MAXIMO_POR_DEFECTO = Number.POSITIVE_INFINITY;
+
+// Lee el precio escrito por el usuario y lo convierte al número que usa la librería.
+function precioDeEntrada(input, porDefecto) {
+  if (!input) return porDefecto;
+
+  const texto = input.value.trim();
+  return texto === '' ? porDefecto : numeroDePrecio(texto);
+}
+
+// Un año vacío significa que ese filtro no se aplica.
+function anioDeEntrada() {
+  if (!inputAnio) return null;
+
+  const texto = inputAnio.value.trim();
+  if (texto === '') return null;
+
+  const anio = Number(texto);
+  return Number.isFinite(anio) ? anio : null;
+}
+
+function hayFiltrosActivos() {
+  const precioMin = precioDeEntrada(inputPrecioMin, PRECIO_MINIMO_POR_DEFECTO);
+  const precioMax = precioDeEntrada(inputPrecioMax, PRECIO_MAXIMO_POR_DEFECTO);
+
+  return (
+    generosSeleccionados.length > 0 ||
+    precioMin > PRECIO_MINIMO_POR_DEFECTO ||
+    precioMax !== PRECIO_MAXIMO_POR_DEFECTO ||
+    anioDeEntrada() !== null
+  );
+}
+
+// Muestra el precio con el mismo formato que las tarjetas: $0000.00
+function normalizarEntradaPrecio(input, mostrarCero) {
+  if (!input) return;
+
+  const texto = input.value.trim();
+
+  if (texto === '') {
+    input.value = mostrarCero ? formatearMonto(PRECIO_MINIMO_POR_DEFECTO) : '';
+    return;
+  }
+
+  const numero = numeroDePrecio(texto);
+  input.value = formatearMonto(mostrarCero ? Math.max(PRECIO_MINIMO_POR_DEFECTO, numero) : numero);
+}
 
 // Separa palabras unidas en CamelCase: "CienciaFicción" -> "Ciencia Ficción".
 function separarCamelCase(texto) {
@@ -236,18 +295,34 @@ function quitarGenero(genero) {
 
 function aplicarFiltro() {
   const seleccionados = generosSeleccionados.map(normalizarTexto);
+  const precioMin = Math.max(
+    PRECIO_MINIMO_POR_DEFECTO,
+    precioDeEntrada(inputPrecioMin, PRECIO_MINIMO_POR_DEFECTO)
+  );
+  const precioMax = precioDeEntrada(inputPrecioMax, PRECIO_MAXIMO_POR_DEFECTO);
+  const anio = anioDeEntrada();
 
-  if (seleccionados.length === 0) {
-    if (botonLimpiarFiltros) botonLimpiarFiltros.hidden = true;
-    pintarCatalogo(todosLosLibros);
-    return;
+  const filtrados = todosLosLibros.filter((libro) => {
+    const coincideGenero =
+      seleccionados.length === 0 ||
+      generosDeLibro(libro).some((genero) => seleccionados.includes(normalizarTexto(genero)));
+
+    const precio = numeroDePrecio(libro.precio);
+    const coincidePrecio = precio >= precioMin && precio <= precioMax;
+
+    const coincideAnio =
+      anio === null ||
+      (libro.anio_edicion !== null &&
+        libro.anio_edicion !== undefined &&
+        Number(libro.anio_edicion) === anio);
+
+    return coincideGenero && coincidePrecio && coincideAnio;
+  });
+
+  if (botonLimpiarFiltros) {
+    botonLimpiarFiltros.hidden = !hayFiltrosActivos();
   }
 
-  const filtrados = todosLosLibros.filter((libro) =>
-    generosDeLibro(libro).some((genero) => seleccionados.includes(normalizarTexto(genero)))
-  );
-
-  if (botonLimpiarFiltros) botonLimpiarFiltros.hidden = false;
   pintarCatalogo(filtrados);
 }
 
@@ -255,6 +330,10 @@ function limpiarFiltros() {
   generosSeleccionados = [];
   pintarEtiquetasGeneros();
   poblarSelectorGenero();
+
+  if (inputPrecioMin) inputPrecioMin.value = formatearMonto(PRECIO_MINIMO_POR_DEFECTO);
+  if (inputPrecioMax) inputPrecioMax.value = '';
+  if (inputAnio) inputAnio.value = '';
 
   if (botonLimpiarFiltros) botonLimpiarFiltros.hidden = true;
   pintarCatalogo(todosLosLibros);
@@ -288,8 +367,32 @@ if (contenedor) {
   if (formFiltros) {
     formFiltros.addEventListener('submit', (e) => {
       e.preventDefault();
+      normalizarEntradaPrecio(inputPrecioMin, true);
+      normalizarEntradaPrecio(inputPrecioMax, false);
       aplicarFiltro();
     });
+  }
+
+  if (inputPrecioMin) {
+    normalizarEntradaPrecio(inputPrecioMin, true);
+    inputPrecioMin.addEventListener('input', aplicarFiltro);
+    inputPrecioMin.addEventListener('change', () => {
+      normalizarEntradaPrecio(inputPrecioMin, true);
+      aplicarFiltro();
+    });
+  }
+
+  if (inputPrecioMax) {
+    inputPrecioMax.addEventListener('input', aplicarFiltro);
+    inputPrecioMax.addEventListener('change', () => {
+      normalizarEntradaPrecio(inputPrecioMax, false);
+      aplicarFiltro();
+    });
+  }
+
+  if (inputAnio) {
+    inputAnio.addEventListener('input', aplicarFiltro);
+    inputAnio.addEventListener('change', aplicarFiltro);
   }
 
   cargarLibros();
