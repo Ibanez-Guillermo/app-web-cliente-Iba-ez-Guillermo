@@ -18,3 +18,4 @@ Predicciones:
 17. Voy a hacer funcional la pagina "fin-compra.html" conectandola a biblionet.js y cuenta.html para que el historial de la cuenta se actualice si se realiza una nueva compra.
 18. Voy a modificar los filtros para que aparezcan solo los filtros de los libros existente y configurarlos para poder seleccionar multiples opciones.
 19. Voy a agregar a detalle.html un minicatalogo que permita al usuario poder seguir navegando en libros sin necesidad de volver al inicio.
+21. Voy a actualizar los filtros de busquedas de la librería en index.html agregando filtros de precio, y por año. También como actualización secundaria voy a agregar el año del libro en la información principal del catalogo.

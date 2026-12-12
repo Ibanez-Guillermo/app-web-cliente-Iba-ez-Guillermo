@@ -40,6 +40,27 @@
           </div>
           <button type="button" id="btn_limpiar_filtros" class="btn_vaciar" hidden>Limpiar filtros</button>
         </fieldset>
+
+        <fieldset>
+          <legend>Precio</legend>
+          <div class="campo_filtro campo_precio">
+            <label for="precio_min">Mínimo</label>
+            <input type="text" id="precio_min" class="entrada_precio" value="$0.00" inputmode="decimal"
+              autocomplete="off" aria-label="Precio mínimo">
+            <span class="separador_filtro" aria-hidden="true">—</span>
+            <label for="precio_max">Máximo</label>
+            <input type="text" id="precio_max" class="entrada_precio" placeholder="Sin límite" inputmode="decimal"
+              autocomplete="off" aria-label="Precio máximo">
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Año</legend>
+          <div class="campo_filtro campo_anio">
+            <input type="number" id="filtro_anio" class="entrada_anio" min="0" step="1" placeholder="Ej. 2017"
+              inputmode="numeric" autocomplete="off" aria-label="Año del libro">
+          </div>
+        </fieldset>
       </form>
     </section>
 
