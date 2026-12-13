@@ -1291,3 +1291,502 @@ async function cargarHistorialCompras() {
 if (tablaHistorialCompras) {
   cargarHistorialCompras();
 }
+
+/* ==========================================================================
+   ADMINISTRACION (admin.html)
+   --------------------------------------------------------------------------
+   ABM de la tabla "libros" de Supabase: listado (GET), ajuste rapido de stock
+   y edicion (PATCH), alta (POST) y baja con confirmacion (DELETE).
+   Todo el bloque vive en una IIFE y solo arranca si la pagina tiene la tabla
+   #admin_libros.
+   ========================================================================== */
+
+(function iniciarAdministracion() {
+  const tablaAdmin = document.querySelector('#admin_libros');
+
+  if (!tablaAdmin) return;
+
+  const COLUMNAS_ADMIN = 15;
+
+  const formAdmin = document.querySelector('#form_admin_libro');
+  const tituloFormAdmin = document.querySelector('#admin_form_titulo');
+  const avisoAdmin = document.querySelector('#admin_aviso');
+  const botonGuardarAdmin = document.querySelector('#admin_guardar');
+  const botonCancelarEdicion = document.querySelector('#admin_cancelar_edicion');
+  const botonRecargarAdmin = document.querySelector('#admin_recargar');
+
+  const CAMPOS_FORMULARIO = [
+    'titulo',
+    'Num pagina',
+    'autor',
+    'anio_edicion',
+    'editorial',
+    'formato',
+    'paginas',
+    'genero',
+    'precio',
+    'isbn',
+    'disponibilidad',
+    'envio',
+    'descripcion',
+    'edicion',
+    'tapa',
+    'dimensiones',
+    'idioma',
+    'clasificacion',
+    'imagen'
+  ];
+
+  let librosAdmin = [];
+  let idEnEdicion = null;
+  let temporizadorAviso;
+
+  // --- 33. Avisos de estado -------------------------------------------------
+
+  function mostrarAviso(texto, esError = false) {
+    if (!avisoAdmin) return;
+
+    clearTimeout(temporizadorAviso);
+    avisoAdmin.textContent = texto;
+    avisoAdmin.classList.toggle('error', esError);
+    avisoAdmin.hidden = false;
+
+    // Los mensajes de exito se esconden solos; los errores quedan visibles.
+    if (!esError) {
+      temporizadorAviso = setTimeout(() => {
+        avisoAdmin.hidden = true;
+      }, 4000);
+    }
+  }
+
+  async function textoDeError(res) {
+    let detalle = '';
+
+    try {
+      detalle = (await res.text()).trim();
+    } catch (error) {
+      detalle = '';
+    }
+
+    return `Error ${res.status}: ${detalle || res.statusText}`;
+  }
+
+  // --- 34. Peticiones a Supabase --------------------------------------------
+
+  async function traerLibrosAdmin() {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/libros?select=*&order=id.asc`,
+      { headers: SUPABASE_HEADERS }
+    );
+
+    if (!res.ok) {
+      throw new Error(await textoDeError(res));
+    }
+
+    return res.json();
+  }
+
+  async function insertarLibroAdmin(datos) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/libros`, {
+      method: 'POST',
+      headers: { ...SUPABASE_HEADERS, Prefer: 'return=representation' },
+      body: JSON.stringify(datos)
+    });
+
+    if (!res.ok) {
+      throw new Error(await textoDeError(res));
+    }
+
+    const filas = await res.json().catch(() => []);
+    return Array.isArray(filas) ? filas : [];
+  }
+
+  async function actualizarLibroAdmin(id, cambios) {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/libros?id=eq.${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers: { ...SUPABASE_HEADERS, Prefer: 'return=representation' },
+        body: JSON.stringify(cambios)
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error(await textoDeError(res));
+    }
+
+    const filas = await res.json().catch(() => []);
+    return Array.isArray(filas) ? filas : [];
+  }
+
+  // --- 35. Disponibilidad: "8 U", "5U" o "No aplica" -----------------------
+
+  // Separa la cantidad del texto que la acompaña para poder sumar o restar.
+  function partesDisponibilidad(valor) {
+    const texto = String(valor ?? '').trim();
+    const coincidencia = texto.match(/^(\d+)\s*(.*)$/);
+
+    if (!coincidencia) {
+      return { numero: 0, sufijo: 'U' };
+    }
+
+    return {
+      numero: Number(coincidencia[1]),
+      sufijo: coincidencia[2].trim() || 'U'
+    };
+  }
+
+  function textoDisponibilidad(numero, referencia) {
+    const { sufijo } = partesDisponibilidad(referencia);
+    return `${numero} ${sufijo}`;
+  }
+
+  async function ajustarStock(libro, diferencia, valorSpan, botones) {
+    const { numero } = partesDisponibilidad(libro.disponibilidad);
+    const nuevoNumero = Math.max(0, numero + diferencia);
+
+    if (nuevoNumero === numero) return;
+
+    const nuevoValor = textoDisponibilidad(nuevoNumero, libro.disponibilidad);
+
+    botones.forEach((boton) => {
+      boton.disabled = true;
+    });
+
+    try {
+      const filas = await actualizarLibroAdmin(libro.id, { disponibilidad: nuevoValor });
+      libro.disponibilidad = filas.length > 0 ? filas[0].disponibilidad : nuevoValor;
+      valorSpan.textContent = dato(libro.disponibilidad);
+      mostrarAviso(`Disponibilidad de «${dato(libro.titulo)}»: ${dato(libro.disponibilidad)}.`);
+    } catch (error) {
+      console.error('No se pudo actualizar la disponibilidad:', error);
+      mostrarAviso(`No se pudo actualizar el stock de «${dato(libro.titulo)}».`, true);
+    } finally {
+      botones.forEach((boton) => {
+        boton.disabled = false;
+      });
+    }
+  }
+
+  // --- 36. Filas de la tabla de administracion ------------------------------
+
+  function crearCelda(texto, clases = '') {
+    const celda = document.createElement('td');
+    if (clases) celda.className = clases;
+    celda.textContent = texto;
+    return celda;
+  }
+
+  function crearCeldaStock(libro) {
+    const celda = document.createElement('td');
+
+    const controles = document.createElement('div');
+    controles.className = 'controles_stock';
+
+    const botonMenos = document.createElement('button');
+    botonMenos.type = 'button';
+    botonMenos.className = 'btn_stock';
+    botonMenos.textContent = '−';
+    botonMenos.setAttribute('aria-label', `Quitar una unidad de ${dato(libro.titulo)}`);
+
+    const valor = document.createElement('span');
+    valor.className = 'stock_valor';
+    valor.textContent = dato(libro.disponibilidad);
+
+    const botonMas = document.createElement('button');
+    botonMas.type = 'button';
+    botonMas.className = 'btn_stock';
+    botonMas.textContent = '+';
+    botonMas.setAttribute('aria-label', `Agregar una unidad de ${dato(libro.titulo)}`);
+
+    const botones = [botonMenos, botonMas];
+
+    botonMenos.addEventListener('click', () => {
+      ajustarStock(libro, -1, valor, botones);
+    });
+
+    botonMas.addEventListener('click', () => {
+      ajustarStock(libro, 1, valor, botones);
+    });
+
+    controles.append(botonMenos, valor, botonMas);
+    celda.append(controles);
+
+    return celda;
+  }
+
+  function crearFilaAdmin(libro) {
+    const fila = document.createElement('tr');
+    fila.dataset.id = libro.id;
+
+    const celdaImagen = document.createElement('td');
+    const imagen = document.createElement('img');
+    imagen.src = libro.imagen || SIN_IMAGEN;
+    imagen.alt = `Portada de ${dato(libro.titulo)}`;
+    imagen.width = 45;
+    imagen.height = 68;
+    imagen.loading = 'lazy';
+    celdaImagen.append(imagen);
+
+    const celdaAcciones = document.createElement('td');
+    const acciones = document.createElement('div');
+    acciones.className = 'acciones_admin';
+
+    const botonEditar = document.createElement('button');
+    botonEditar.type = 'button';
+    botonEditar.className = 'btn_editar';
+    botonEditar.textContent = 'Editar';
+    botonEditar.setAttribute('aria-label', `Editar ${dato(libro.titulo)}`);
+    botonEditar.addEventListener('click', () => cargarLibroEnFormulario(libro));
+
+    const botonEliminar = document.createElement('button');
+    botonEliminar.type = 'button';
+    botonEliminar.className = 'btn_eliminar_admin';
+    botonEliminar.textContent = 'Eliminar';
+    botonEliminar.setAttribute('aria-label', `Eliminar ${dato(libro.titulo)}`);
+    botonEliminar.addEventListener('click', () => eliminarLibro(libro, fila, botonEliminar));
+
+    acciones.append(botonEditar, botonEliminar);
+    celdaAcciones.append(acciones);
+
+    fila.append(
+      crearCelda(libro.id),
+      crearCelda(dato(libro['Num pagina'])),
+      celdaImagen,
+      crearCelda(dato(libro.titulo), 'celda_titulo'),
+      crearCeldaStock(libro),
+      crearCelda(
+        libro.precio === null || libro.precio === undefined || String(libro.precio).trim() === ''
+          ? 'No especificado'
+          : formatearMonto(numeroDePrecio(libro.precio))
+      ),
+      celdaAcciones,
+      crearCelda(dato(libro.autor)),
+      crearCelda(dato(libro.editorial)),
+      crearCelda(dato(libro.anio_edicion)),
+      crearCelda(dato(libro.formato)),
+      crearCelda(conUnidades(libro.paginas, 'páginas')),
+      crearCelda(formatearGeneros(libro.genero) || 'No especificado'),
+      crearCelda(dato(libro.isbn)),
+      crearCelda(dato(libro.envio))
+    );
+
+    return fila;
+  }
+
+  // --- 37. Pintar el listado ------------------------------------------------
+
+  function pintarMensajeTabla(texto) {
+    const fila = document.createElement('tr');
+    const celda = document.createElement('td');
+    celda.colSpan = COLUMNAS_ADMIN;
+    celda.className = 'celda_mensaje';
+    celda.textContent = texto;
+    fila.append(celda);
+
+    tablaAdmin.replaceChildren(fila);
+  }
+
+  function pintarTablaAdmin() {
+    if (librosAdmin.length === 0) {
+      pintarMensajeTabla('Todavía no hay libros cargados.');
+      return;
+    }
+
+    const fragmento = document.createDocumentFragment();
+    librosAdmin.forEach((libro) => fragmento.append(crearFilaAdmin(libro)));
+
+    tablaAdmin.replaceChildren(fragmento);
+  }
+
+  async function cargarLibrosAdmin() {
+    pintarMensajeTabla('Cargando libros…');
+
+    try {
+      librosAdmin = await traerLibrosAdmin();
+      pintarTablaAdmin();
+    } catch (error) {
+      console.error('No se pudieron cargar los libros:', error);
+      librosAdmin = [];
+      pintarMensajeTabla('No se pudieron cargar los libros. Intentá de nuevo más tarde.');
+    }
+  }
+
+  // --- 38. Baja de un libro -------------------------------------------------
+
+  async function eliminarLibro(libro, fila, boton) {
+    const confirmado = window.confirm(
+      `¿Seguro que querés eliminar «${dato(libro.titulo)}»? Esta acción no se puede deshacer.`
+    );
+
+    if (!confirmado) return;
+
+    boton.disabled = true;
+
+    try {
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/libros?id=eq.${encodeURIComponent(libro.id)}`,
+        {
+          method: 'DELETE',
+          headers: { ...SUPABASE_HEADERS, Prefer: 'return=representation' }
+        }
+      );
+
+      if (!res.ok) {
+        throw new Error(await textoDeError(res));
+      }
+
+      const filas = await res.json().catch(() => null);
+
+      if (Array.isArray(filas) && filas.length === 0) {
+        throw new Error('Supabase no confirmó la eliminación del libro.');
+      }
+
+      // Recién con res.ok la fila desaparece de la tabla visual.
+      fila.remove();
+      librosAdmin = librosAdmin.filter((item) => String(item.id) !== String(libro.id));
+
+      if (String(idEnEdicion) === String(libro.id)) {
+        reiniciarFormularioAdmin();
+      }
+
+      mostrarAviso(`Se eliminó «${dato(libro.titulo)}».`);
+    } catch (error) {
+      console.error('No se pudo eliminar el libro:', error);
+      boton.disabled = false;
+      mostrarAviso(`No se pudo eliminar «${dato(libro.titulo)}». Intentá de nuevo más tarde.`, true);
+    }
+  }
+
+  // --- 39. Formulario: leer, cargar y reiniciar ----------------------------
+
+  // La columna id de "libros" no tiene valor por defecto: se calcula el siguiente.
+  function siguienteIdLibro() {
+    const ids = librosAdmin
+      .map((libro) => Number(libro.id))
+      .filter((id) => Number.isFinite(id));
+
+    return (ids.length > 0 ? Math.max(...ids) : 0) + 1;
+  }
+
+  function valorDeCampo(nombre) {
+    const campo = formAdmin.elements.namedItem(nombre);
+    return campo ? String(campo.value).trim() : '';
+  }
+
+  function numeroDeCampo(nombre) {
+    const texto = valorDeCampo(nombre);
+    if (texto === '') return null;
+
+    const numero = Number(texto);
+    return Number.isFinite(numero) ? numero : null;
+  }
+
+  // Si el admin escribe solo "8", se guarda con el formato que ya usa la tabla.
+  function normalizarDisponibilidad(texto) {
+    if (texto === '') return null;
+    if (/^\d+$/.test(texto)) return `${Number(texto)} U`;
+    return texto;
+  }
+
+  function armarDatosDelFormulario() {
+    return {
+      titulo: valorDeCampo('titulo') || null,
+      'Num pagina': numeroDeCampo('Num pagina'),
+      autor: valorDeCampo('autor') || null,
+      anio_edicion: numeroDeCampo('anio_edicion'),
+      editorial: valorDeCampo('editorial') || null,
+      formato: valorDeCampo('formato') || null,
+      paginas: numeroDeCampo('paginas'),
+      genero: valorDeCampo('genero') || null,
+      precio: numeroDeCampo('precio'),
+      isbn: valorDeCampo('isbn') || null,
+      disponibilidad: normalizarDisponibilidad(valorDeCampo('disponibilidad')),
+      envio: valorDeCampo('envio') || null,
+      descripcion: valorDeCampo('descripcion') || null,
+      edicion: valorDeCampo('edicion') || null,
+      tapa: valorDeCampo('tapa') || null,
+      dimensiones: valorDeCampo('dimensiones') || null,
+      idioma: valorDeCampo('idioma') || null,
+      clasificacion: valorDeCampo('clasificacion') || null,
+      imagen: valorDeCampo('imagen') || null
+    };
+  }
+
+  function cargarLibroEnFormulario(libro) {
+    idEnEdicion = libro.id;
+
+    CAMPOS_FORMULARIO.forEach((nombre) => {
+      const campo = formAdmin.elements.namedItem(nombre);
+      if (!campo) return;
+
+      const valor = libro[nombre];
+      campo.value = valor === null || valor === undefined ? '' : String(valor);
+    });
+
+    if (tituloFormAdmin) tituloFormAdmin.textContent = `Editar libro #${libro.id}`;
+    if (botonGuardarAdmin) botonGuardarAdmin.textContent = 'Guardar cambios';
+    if (botonCancelarEdicion) botonCancelarEdicion.hidden = false;
+
+    formAdmin.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    const campoTitulo = formAdmin.elements.namedItem('titulo');
+    if (campoTitulo) campoTitulo.focus({ preventScroll: true });
+  }
+
+  function reiniciarFormularioAdmin() {
+    idEnEdicion = null;
+    formAdmin.reset();
+
+    const campoId = formAdmin.elements.namedItem('id');
+    if (campoId) campoId.value = '';
+
+    if (tituloFormAdmin) tituloFormAdmin.textContent = 'Agregar un libro nuevo';
+    if (botonGuardarAdmin) botonGuardarAdmin.textContent = 'Agregar libro';
+    if (botonCancelarEdicion) botonCancelarEdicion.hidden = true;
+  }
+
+  async function guardarLibro(evento) {
+    evento.preventDefault();
+
+    const datos = armarDatosDelFormulario();
+    const editando = idEnEdicion !== null;
+
+    if (botonGuardarAdmin) botonGuardarAdmin.disabled = true;
+
+    try {
+      if (editando) {
+        await actualizarLibroAdmin(idEnEdicion, datos);
+        mostrarAviso(`Se actualizó «${dato(datos.titulo)}».`);
+      } else {
+        await insertarLibroAdmin({ id: siguienteIdLibro(), ...datos });
+        mostrarAviso(`Se agregó «${dato(datos.titulo)}» al catálogo.`);
+      }
+
+      reiniciarFormularioAdmin();
+      await cargarLibrosAdmin();
+    } catch (error) {
+      console.error('No se pudo guardar el libro:', error);
+      mostrarAviso('No se pudo guardar el libro. Revisá los datos e intentá de nuevo.', true);
+    } finally {
+      if (botonGuardarAdmin) botonGuardarAdmin.disabled = false;
+    }
+  }
+
+  // --- 40. Arranque: solo si esta pagina es admin.html ---------------------
+
+  if (formAdmin) {
+    formAdmin.addEventListener('submit', guardarLibro);
+  }
+
+  if (botonCancelarEdicion) {
+    botonCancelarEdicion.addEventListener('click', reiniciarFormularioAdmin);
+  }
+
+  if (botonRecargarAdmin) {
+    botonRecargarAdmin.addEventListener('click', cargarLibrosAdmin);
+  }
+
+  reiniciarFormularioAdmin();
+  cargarLibrosAdmin();
+})();

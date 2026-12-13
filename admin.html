@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administración - Biblionet</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <header>
+    <nav>
+      <h1>
+        <a href="index.html">Biblionet</a>
+      </h1>
+      <ul>
+        <li><a href="index.html">Inicio</a></li>
+        <li><a href="contacto.html">Contacto</a></li>
+      </ul>
+      <div>
+        <a href="carrito.html">Carrito</a>
+        <a href="cuenta.html">Mi cuenta</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="admin">
+      <h2>Administración del catálogo</h2>
+      <p class="admin_intro">Desde acá podés consultar los libros cargados en Supabase, ajustar su stock, editar sus
+        datos, sumar nuevos títulos o eliminarlos del catálogo.</p>
+
+      <p id="admin_aviso" class="aviso_admin" role="status" aria-live="polite" hidden></p>
+
+      <!-- Listado de libros existentes -->
+      <section class="admin_listado">
+        <div class="admin_listado_encabezado">
+          <h3>Libros cargados</h3>
+          <button type="button" id="admin_recargar" class="btn_secundario">Actualizar listado</button>
+        </div>
+
+        <div class="admin_tabla">
+          <table class="tabla_admin" aria-label="Listado de libros cargados">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Página web</th>
+                <th scope="col">Portada</th>
+                <th scope="col">Título</th>
+                <th scope="col">Disponibilidad</th>
+                <th scope="col">Precio</th>
+                <th scope="col">Acciones</th>
+                <th scope="col">Autor</th>
+                <th scope="col">Editorial</th>
+                <th scope="col">Año</th>
+                <th scope="col">Formato</th>
+                <th scope="col">Páginas</th>
+                <th scope="col">Género</th>
+                <th scope="col">ISBN</th>
+                <th scope="col">Envío</th>
+              </tr>
+            </thead>
+            <tbody id="admin_libros">
+              <tr>
+                <td class="celda_mensaje" colspan="15">Cargando libros…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Alta y edición de libros -->
+      <section class="admin_formulario">
+        <h3 id="admin_form_titulo">Agregar un libro nuevo</h3>
+        <p class="nota_admin">El título es obligatorio. Los demás campos pueden quedar vacíos si no tenés el dato.</p>
+
+        <form id="form_admin_libro" class="form_admin">
+          <input type="hidden" id="admin_id_libro" name="id">
+
+          <fieldset>
+            <legend>Datos principales</legend>
+            <div class="campos_admin">
+              <div class="campo_admin">
+                <label for="admin_titulo">Título *</label>
+                <input type="text" id="admin_titulo" name="titulo" required autocomplete="off">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_num_pagina">Número de página web</label>
+                <input type="number" id="admin_num_pagina" name="Num pagina" min="1" step="1" inputmode="numeric"
+                  placeholder="Ej. 1">
+                <span class="ayuda_campo">Ubicación del libro dentro del catálogo paginado del sitio.</span>
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_autor">Autor</label>
+                <input type="text" id="admin_autor" name="autor" autocomplete="off">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_anio_edicion">Año de edición</label>
+                <input type="number" id="admin_anio_edicion" name="anio_edicion" min="0" step="1" inputmode="numeric"
+                  placeholder="Ej. 2022">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_editorial">Editorial</label>
+                <input type="text" id="admin_editorial" name="editorial" autocomplete="off">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_formato">Formato</label>
+                <input type="text" id="admin_formato" name="formato" list="admin_formatos" autocomplete="off"
+                  placeholder="Físico o Electrónico">
+                <datalist id="admin_formatos">
+                  <option value="Físico"></option>
+                  <option value="Electrónico"></option>
+                </datalist>
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_paginas">Páginas</label>
+                <input type="number" id="admin_paginas" name="paginas" min="1" step="1" inputmode="numeric">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_genero">Género</label>
+                <input type="text" id="admin_genero" name="genero" autocomplete="off"
+                  placeholder="Ej. #Autoayuda, #Motivación">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_precio">Precio</label>
+                <input type="number" id="admin_precio" name="precio" min="0" step="0.01" inputmode="decimal"
+                  placeholder="Ej. 27000">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_isbn">ISBN</label>
+                <input type="text" id="admin_isbn" name="isbn" inputmode="numeric" autocomplete="off">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_disponibilidad">Disponibilidad</label>
+                <input type="text" id="admin_disponibilidad" name="disponibilidad" autocomplete="off"
+                  placeholder="Ej. 8 U">
+                <span class="ayuda_campo">Cantidad de unidades con su unidad, por ejemplo «8 U».</span>
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_envio">Envío</label>
+                <input type="text" id="admin_envio" name="envio" autocomplete="off" placeholder="Ej. $8964.00">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Detalles y presentación</legend>
+            <div class="campos_admin">
+              <div class="campo_admin completo">
+                <label for="admin_descripcion">Descripción</label>
+                <textarea id="admin_descripcion" name="descripcion"></textarea>
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_edicion">Edición</label>
+                <input type="text" id="admin_edicion" name="edicion" autocomplete="off">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_tapa">Tapa</label>
+                <input type="text" id="admin_tapa" name="tapa" autocomplete="off" placeholder="Ej. Blanda">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_dimensiones">Dimensiones</label>
+                <input type="text" id="admin_dimensiones" name="dimensiones" autocomplete="off"
+                  placeholder="Ej. Altura: 23 cm, Ancho: 15 cm">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_idioma">Idioma</label>
+                <input type="text" id="admin_idioma" name="idioma" autocomplete="off" placeholder="Ej. Español">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_clasificacion">Clasificación</label>
+                <input type="text" id="admin_clasificacion" name="clasificacion" autocomplete="off"
+                  placeholder="Ej. Apto para mayores de 18 años">
+              </div>
+
+              <div class="campo_admin">
+                <label for="admin_imagen">Portada (URL de imagen)</label>
+                <input type="url" id="admin_imagen" name="imagen" autocomplete="off"
+                  placeholder="https://ejemplo.com/portada.jpg">
+                <span class="ayuda_campo">Pegá la dirección web de la imagen de la portada.</span>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="acciones_formulario">
+            <button type="submit" id="admin_guardar">Agregar libro</button>
+            <button type="button" id="admin_cancelar_edicion" class="btn_secundario" hidden>Cancelar edición</button>
+          </div>
+        </form>
+      </section>
+
+      <p class="volver_admin"><a href="cuenta.html">Volver a mi cuenta</a></p>
+    </section>
+  </main>
+
+  <footer>
+    <p>&copy; 2026 E-Commerce - Proyecto Universitario</p>
+  </footer>
+
+  <script src="biblionet.js" defer></script>
+
+</body>
+
+</html>
